@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pymupdf as fitz
 
+from .i18n import tr
 from .catalog import Catalog
 from .index import nfc
 from .music import TIME_SIGNATURE, isKeyLabelLine
@@ -116,14 +117,17 @@ def clearChords(doc, source, pageNo, chars, notes):
             return page
         page = restorePage(doc, source, pageNo)
     coverChars(page, [(c["bbox"], c["origin"][1], c["size"]) for c in chars])
-    notes.append(f"第 {pageNo + 1} 頁的和弦無法單獨移除，改以白底覆蓋原和弦")
+    notes.append(tr(
+        "Could not remove the chords on page {} individually. The original chords were covered with "
+        "white.",
+        pageNo + 1))
     return page
 
 
 def layoutChord(name, x, y, row, font, available):
     match = chordPattern.fullmatch(name)
     if not match:
-        raise ValueError(f"無法辨識的和弦：{name}")
+        raise ValueError(tr("Unrecognized chord: {}", name))
     root, accidental, suffix, bass = match.groups()
     size = row["size"]
     subSize = row["subSize"] or size * 0.63
@@ -148,7 +152,7 @@ def applyHymn(doc, source, pages, spec, font, chordFont, chordSize, notes):
     found = [(n, row) for n in pages for row in chordRows(doc[n], chordFont, chordSize)]
     wanted = spec["rows"]
     if len(found) != len(wanted):
-        raise ValueError(f"偵測到 {len(found)} 個和弦列，資料檔有 {len(wanted)} 列")
+        raise ValueError(tr("Detected {0} chord rows, but the data file specifies {1}.", len(found), len(wanted)))
     for pageNo in pages:
         pairs = [(row, chords) for (n, row), chords in zip(found, wanted) if n == pageNo]
         page = clearChords(doc, source, pageNo, [c for row, _ in pairs for c in row["chars"]], notes)
@@ -159,7 +163,9 @@ def applyHymn(doc, source, pages, spec, font, chordFont, chordSize, notes):
                 nextX = chords[i + 1][0] if i + 1 < len(chords) else page.rect.width
                 parts, right = layoutChord(name, x, row["y"], row, font, nextX - x - minGap)
                 if right > nextX - minGap:
-                    notes.append(f"第 {pageNo + 1} 頁 {name} 已縮到下限仍與下一和弦重疊")
+                    notes.append(tr(
+                        "On page {0}, {1} still overlaps the next chord at the minimum size.",
+                        pageNo + 1, name))
                 for px, py, text, size in parts:
                     page.insert_text((px, py), text, fontsize=size, fontname=INSERT_FONT_NAME, color=row["rgb"])
 
@@ -188,7 +194,7 @@ def dumpHymn(doc, pages, chordFont, chordSize):
 def page_range(catalog, label):
     if label.lower().startswith("p"):
         if not re.fullmatch(r"p[0-9]+(?:-p?[0-9]+)?", label, re.I):
-            raise ValueError(f"無效頁碼：{label}")
+            raise ValueError(tr("Invalid page selection: {}", label))
         pieces, _ = catalog.resolve(label)
         piece = pieces[0]
     else:
@@ -207,16 +213,16 @@ def read_replacements(source, explicit):
     for path in paths:
         entries = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(entries, dict):
-            raise ValueError(f"{path} 應為以首數或頁碼為鍵的 JSON 物件")
+            raise ValueError(tr("{} must be a JSON object keyed by hymn number or page.", path))
         data.update(entries)
     if not data:
-        raise ValueError("找不到替換項目，請以 --data 指定含有和弦列的 JSON")
+        raise ValueError(tr("No chord replacements found. Use --data to specify a JSON file with chord rows."))
     return data
 
 
 def validate_spec(label, spec):
     if not isinstance(spec, dict) or not isinstance(spec.get("rows"), list):
-        raise ValueError(f"{label} 缺少 rows 陣列")
+        raise ValueError(tr("{} is missing the rows array.", label))
     for row in spec["rows"]:
         if not isinstance(row, list) or any(
             not isinstance(chord, list) or len(chord) != 2 or
@@ -224,17 +230,17 @@ def validate_spec(label, spec):
             not isinstance(chord[1], str) or not chordPattern.fullmatch(chord[1])
             for chord in row
         ):
-            raise ValueError(f"{label} 的每個和弦須為 [水平座標, 和弦名]")
+            raise ValueError(tr("Each chord in {} must be a pair [x coordinate, chord name].", label))
     if "fontSize" in spec and not (isinstance(spec["fontSize"], (int, float)) and
                                    math.isfinite(spec["fontSize"]) and spec["fontSize"] > 0):
-        raise ValueError(f"{label} 的 fontSize 必須是正數")
+        raise ValueError(tr("fontSize in {} must be positive.", label))
 
 
 def run(args):
     source = args.input.expanduser()
     catalog = Catalog(source)
     if not math.isfinite(args.font_size) or args.font_size <= 0:
-        raise ValueError("和弦字級必須大於零")
+        raise ValueError(tr("Chord font size must be greater than zero."))
     if args.dump:
         with fitz.open(source) as doc:
             dumpHymn(doc, page_range(catalog, args.dump), args.font, args.font_size)
@@ -242,7 +248,7 @@ def run(args):
     data = read_replacements(source, args.data)
     target = args.output.expanduser() if args.output else source.with_name(f"{source.stem}-jazz.pdf")
     if target.resolve() == source.resolve():
-        raise ValueError("請將輸出存到與來源不同的位置")
+        raise ValueError(tr("Choose an output path different from the source."))
     font = loadInsertFont(args.insert_font)
     notes = []
     with tempfile.TemporaryDirectory() as folder:
@@ -250,7 +256,7 @@ def run(args):
         with fitz.open(source) as doc, fitz.open(source) as original:
             for label in args.only or data:
                 if label not in data:
-                    raise ValueError(f"JSON 沒有 {label} 的替換項目")
+                    raise ValueError(tr("No replacement entry for {} in the JSON file.", label))
                 validate_spec(label, data[label])
                 pages = page_range(catalog, label)
                 applyHymn(doc, original, pages, data[label], font, args.font, args.font_size, notes)

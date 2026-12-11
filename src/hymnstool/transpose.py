@@ -3,6 +3,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
+from .i18n import tr
 from .music import buildTransposer
 
 
@@ -21,9 +22,9 @@ def convert(source, prefix, opts):
     try:
         import pymupdf
     except ImportError as error:
-        raise ValueError("轉調需要 PyMuPDF，請安裝 hymnstool[transpose]") from error
+        raise ValueError(tr("Transposing requires PyMuPDF. Install hymnstool[transpose].")) from error
     if not math.isfinite(opts.size) or opts.size <= 0 or opts.dpi <= 0:
-        raise ValueError("字級與 DPI 必須大於零")
+        raise ValueError(tr("Font size and DPI must be greater than zero."))
     transpose = buildTransposer(opts.sourceKey, opts.targetKey)
     notes, files = [], []
     changed = 0
@@ -40,7 +41,7 @@ def convert(source, prefix, opts):
             try:
                 from .raster import collectChordBoxes, renderPage
             except ImportError as error:
-                raise ValueError("點陣轉調需要 Pillow，請安裝 hymnstool[transpose]") from error
+                raise ValueError(tr("Raster transposition requires Pillow. Install hymnstool[transpose].")) from error
             with pymupdf.open() as rasterPdf:
                 for number, page in enumerate(doc, 1):
                     boxes = collectChordBoxes(page, transpose, opts.font, opts.size)
@@ -59,7 +60,9 @@ def convert(source, prefix, opts):
                     files.append(Path(str(prefix) + ".pdf"))
                     rasterPdf.save(files[0], deflate=True)
         else:
-            raise ValueError(f"未知的輸出格式：{opts.format}")
+            raise ValueError(tr("Unknown output format: {}", opts.format))
     if changed == 0:
-        notes.append("未偵測到需要替換的和弦，請核對來源調、目標調、和弦字型與字級。")
+        notes.append(tr(
+            "No chords were found to replace. Check the source and target keys, chord font, and font "
+            "size."))
     return files, notes

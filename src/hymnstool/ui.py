@@ -3,6 +3,7 @@ import unicodedata
 from pathlib import Path
 
 from .catalog import Catalog, discover, nameOf
+from .i18n import language, tr
 from .output import baseName, exportSelection
 from .settings import remember
 from .transpose import Options
@@ -62,7 +63,7 @@ class Screen:
             shown = items[start:start + perPage]
             for i, item in enumerate(shown):
                 self.line(i + 2, f"{i+1} {item}", curses.A_REVERSE if start+i == index else 0)
-            self.line(rows - 1, f"{index+1}/{len(items)}  ↑↓ 選  Enter  0 返回")
+            self.line(rows - 1, tr("{}/{}  ↑↓ Move  Enter Select  0 Back", index + 1, len(items)))
             k = self.key()
             if k in ("0", "q", "\x1b"):
                 raise Back
@@ -85,7 +86,7 @@ class Screen:
             rows, cols = self.begin(title)
             self.line(2, hint)
             self.line(4, "> " + fit(value, max(1, cols-4), True) + "▏")
-            self.line(rows-1, "Enter 確定  Esc 返回  Ctrl+U 清除")
+            self.line(rows-1, tr("Enter Confirm  Esc Back  Ctrl+U Clear"))
             k = self.key()
             if k == "\x1b":
                 raise Back
@@ -115,7 +116,7 @@ class Screen:
             offset = min(offset, max(0, len(wrapped)-height))
             for i, line in enumerate(wrapped[offset:offset+height]):
                 self.line(i+1, line)
-            self.line(rows-1, "↑↓ 捲動  Enter 繼續  Esc 返回")
+            self.line(rows-1, tr("↑↓ Scroll  Enter Continue  Esc Back"))
             k = self.key()
             if k in ("\n", "\r", curses.KEY_ENTER, " "):
                 return
@@ -128,37 +129,37 @@ class Screen:
 
     def report(self, error):
         try:
-            self.message("操作未完成", [str(error)])
+            self.message(tr("Could not complete the operation"), [str(error)])
         except Back:
             pass
 
 
 def selectQuery(ui, catalog):
-    value = ui.field(nameOf(catalog.path), "首數、歌名、p頁碼；* 表示全檔")
+    value = ui.field(nameOf(catalog.path), tr("Hymn number, title, p2-4, or * (all)"))
     if not value:
         raise Back
     items, matches = catalog.resolve(value)
     if matches:
-        idx = ui.menu("選擇歌名", [item.describe() for item in matches])
+        idx = ui.menu(tr("Choose a hymn"), [item.describe() for item in matches])
         return [catalog.checked(matches[idx])]
     return items
 
 
 def tuning(ui):
-    src = ui.field("來源調", "例如 C、F#、Bb")
-    dst = ui.field("目標調", "例如 G、Eb、A#")
+    src = ui.field(tr("Source key"), tr("e.g. C, F#, Bb"))
+    dst = ui.field(tr("Target key"), tr("e.g. G, Eb, A#"))
     from .music import parseKey
     parseKey(src)
     parseKey(dst)
     formats = ["vector", "png", "pdf"]
-    which = ui.menu("轉調格式", ["向量 PDF", "逐頁 PNG", "點陣 PDF"])
+    which = ui.menu(tr("Transposition format"), [tr("Vector PDF"), tr("One PNG per page"), tr("Raster PDF")])
     opts = Options(src, dst, formats[which], insertFont="tiro" if which == 0 else "times-roman")
-    if ui.menu("字型與解析度", ["使用預設", "調整設定"]) == 1:
-        opts.font = ui.field("來源和弦字型", initial=opts.font)
-        opts.size = float(ui.field("來源和弦字級", initial=str(opts.size)))
-        opts.insertFont = ui.field("寫入字型", "向量可填字型檔路徑", opts.insertFont)
+    if ui.menu(tr("Font and resolution"), [tr("Use defaults"), tr("Change settings")]) == 1:
+        opts.font = ui.field(tr("Source chord font"), initial=opts.font)
+        opts.size = float(ui.field(tr("Source chord font size"), initial=str(opts.size)))
+        opts.insertFont = ui.field(tr("Output font"), tr("Vector PDF also accepts a font path."), opts.insertFont)
         if which != 0:
-            opts.dpi = int(ui.field("解析度 DPI", initial=str(opts.dpi)))
+            opts.dpi = int(ui.field(tr("Resolution (DPI)"), initial=str(opts.dpi)))
     return opts
 
 
@@ -180,11 +181,16 @@ def bookScreen(ui, path, outDir):
             for piece in selected:
                 preview.append(piece.describe())
                 if piece.bookmark and piece.bookmark != piece.first:
-                    preview.append(f"  書籤指向第 {piece.bookmark} 頁，依首數索引取頁")
+                    preview.append(tr(
+                        "  Bookmark points to page {}. Using the pages from the hymn index.",
+                        piece.bookmark))
                 elif piece.bookmark and piece.label not in catalog.table:
-                    preview.append("  取書籤起始頁；多頁可用 p起頁-迄頁")
-            ui.message(f"{nameOf(path)}｜{pages} 頁", preview)
-            action = ui.menu("選曲操作", ["匯出 PDF", "轉調後匯出", "繼續加選", "移除最後一筆", "返回書目"])
+                    preview.append(tr("  Using the first bookmarked page. For a page range, enter e.g. p2-4."))
+            ui.message(tr("{} | Pages selected: {}", nameOf(path), pages), preview)
+            action = ui.menu(tr("Selection actions"), [
+                tr("Export PDF"), tr("Transpose and export"), tr("Add to selection"),
+                tr("Remove last selection"), tr("Back to library"),
+            ])
             if action == 4:
                 return
             if action == 2:
@@ -195,14 +201,14 @@ def bookScreen(ui, path, outDir):
                 continue
             options = tuning(ui) if action == 1 else None
             stem = baseName(path, selected) + (f"-{options.targetKey}" if options else "")
-            stem = ui.field("輸出檔名", "副檔名會依格式加入", stem)
-            dest = ui.field("輸出資料夾", initial=str(outDir))
+            stem = ui.field(tr("Output filename"), tr("The file extension is added automatically."), stem)
+            dest = ui.field(tr("Output folder"), initial=str(outDir))
             if not dest:
-                raise ValueError("請輸入輸出資料夾")
-            ui.begin("正在處理樂譜…")
+                raise ValueError(tr("Enter an output folder."))
+            ui.begin(tr("Processing score…"))
             ui.win.refresh()
             files, notes = exportSelection(path, selected, Path(dest).expanduser(), stem, options)
-            ui.message("已匯出", [*map(str, files), *notes])
+            ui.message(tr("Exported files"), [*map(str, files), *notes])
             return
         except Back:
             return
@@ -221,17 +227,21 @@ def run(win, root, outDir):
         try:
             rows = [nameOf(p) for p in books]
             if singles:
-                rows.append(f"其他詩歌（{len(singles)}）")
-            idx = ui.menu("詩歌書目", rows + ["指定樂譜資料夾", "離開"])
+                rows.append(tr("Individual scores ({})", len(singles)))
+            switch_label = "English" if language.get() == "zh" else "繁體中文"
+            idx = ui.menu(tr("Hymn library"), rows + [tr("Choose score folder"), switch_label, tr("Exit")])
             if idx == len(rows) + 1:
+                language.set("en" if language.get() == "zh" else "zh")
+                continue
+            if idx == len(rows) + 2:
                 return
         except Back:
             return
         try:
             if idx == len(rows):
-                new = Path(ui.field("指定樂譜資料夾", initial=str(root))).expanduser().resolve()
+                new = Path(ui.field(tr("Choose score folder"), initial=str(root))).expanduser().resolve()
                 if not new.is_dir():
-                    raise ValueError(f"找不到樂譜資料夾：{new}")
+                    raise ValueError(tr("Score folder not found: {}", new))
                 discover(new)
                 remember(new)
                 root = new
@@ -239,11 +249,11 @@ def run(win, root, outDir):
                 if idx < len(books):
                     path = books[idx]
                 else:
-                    query = ui.field("其他詩歌", "輸入檔名關鍵字，直接 Enter 列出全部")
+                    query = ui.field(tr("Individual scores"), tr("Filename keyword (Enter lists all)"))
                     hits = [p for p in singles if query.casefold() in p.stem.casefold()]
                     if not hits:
-                        raise ValueError("沒有符合的單曲")
-                    path = hits[ui.menu("選擇單曲", [p.stem for p in hits])]
+                        raise ValueError(tr("No matching scores."))
+                    path = hits[ui.menu(tr("Choose a score"), [p.stem for p in hits])]
                 bookScreen(ui, path, outDir)
         except Back:
             pass

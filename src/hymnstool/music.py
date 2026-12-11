@@ -1,5 +1,7 @@
 import re
 
+from .i18n import tr
+
 SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 FLAT_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
 NATURAL_LETTERS = ["C", "D", "E", "F", "G", "A", "B"]
@@ -13,7 +15,7 @@ def parseKey(key):
         text = text[:-1]
     letter, accidental = text[:1].upper(), text[1:]
     if letter not in LETTER_SEMITONES or accidental not in ("", "#", "b"):
-        raise ValueError(f"無法辨識的調性：{key}")
+        raise ValueError(tr("Unrecognized key: {}", key))
     return letter, ACCIDENTALS.get(accidental, 0)
 
 

@@ -1,21 +1,35 @@
 # hymnstool
 
-用繁體中文終端選單或命令列整理自己的樂譜。可以按首數或書籤找到 PDF 頁面、合併選頁、轉換和弦，也可以把自己輸入的數字簡譜排成 A4 PDF。
+用終端選單或命令列整理自己的樂譜。介面預設為繁體中文，也支援英文。可以按首數或書籤找到 PDF 頁面、合併選頁、轉換和弦，也可以把自己輸入的數字簡譜排成 A4 PDF。
 
 本套件以 MIT 授權提供工具程式。樂譜 PDF、歌詞、旋律、逐曲和弦資料與字型皆由使用者另備。內建書目只記錄檔名、簡稱及首數對應的頁碼。
 
-## 安裝與開始使用
+## English quick start
 
-需要 Python 3.10 以上。在本專案目錄執行：
+Version 0.2.0 adds English menus, command help, search results, and diagnostics. Install or upgrade with Python 3.10 or later, then open the folder containing your score PDFs.
 
 ```sh
-python -m pip install .
+python -m pip install --upgrade hymnstool
+hymnstool --lang en browse ~/Scores
+hymnstool --lang en find ~/Scores/practice.pdf -q p2-4
+```
+
+Replace `practice.pdf` with your filename. Run `hymnstool --lang en --help` for the command list. You can also select **English** in the library menu. The language applies only to the current session. Running `hymnstool` on its own starts in Traditional Chinese.
+
+## 安裝與開始使用
+
+需要 Python 3.10 以上。從 PyPI 安裝或升級後，即可開啟樂譜資料夾。
+
+```sh
+python -m pip install --upgrade hymnstool
 hymnstool browse ~/Scores
 ```
 
-發布到 PyPI 後可使用 `python -m pip install hymnstool`。要啟用和弦編輯及轉調，從原始碼安裝時用 `python -m pip install '.[transpose]'`，從 PyPI 安裝時用 `python -m pip install 'hymnstool[transpose]'`。只需要切圖、比對圖片時可選 `[images]`。若 Termux 無法安裝 PyMuPDF，仍可在基本安裝中選曲與合併 PDF。
+要啟用和弦編輯及轉調，可執行 `python -m pip install --upgrade 'hymnstool[transpose]'`。只需要切圖、比對圖片時可選 `[images]`。從原始碼安裝時，在專案目錄執行 `python -m pip install .` 或 `python -m pip install '.[transpose]'`。若 Termux 無法安裝 PyMuPDF，仍可在基本安裝中選曲與合併 PDF。
 
 直接執行 `hymnstool` 會開啟選曲選單。第一次從目前目錄尋找 PDF，也會列出「其他詩歌」子目錄中的單曲。用方向鍵或數字選書，輸入首數或頁碼後，可預覽頁面、加選、移除，或轉調後匯出。按 0 或 Esc 返回。指定過的資料夾會記在 `~/.config/hymnstool/config.json`（支援 `XDG_CONFIG_HOME`）。可用 `python -m hymnstool` 啟動相同工具。
+
+0.2.0 新增英文介面。在書目選單選「English」可切換成英文，選「繁體中文」可切回。命令列也可指定語言，例如 `hymnstool --lang en find ~/Scores/練習冊.pdf -q p2`。語言選擇只在本次執行生效。
 
 ## 查找與匯出
 
@@ -82,11 +96,10 @@ hymnstool compare 原稿.pdf 練習.txt --page 2 --pdf 練習.pdf --out ./比對
 
 ```sh
 python -m pip install -e .
-python -m unittest discover -s tests -v
 python -m pip install build twine
 python -m build
-python -m unittest discover -s tests -p test_distribution.py -v
-python -m twine check --strict dist/*
+python -m unittest discover -s tests -v
+python -m twine check --strict dist/hymnstool-0.2.0-py3-none-any.whl dist/hymnstool-0.2.0.tar.gz
 ```
 
-建置會在 `dist/` 產生 wheel 和原始碼封裝。兩者共用 README、MIT 授權及版本資訊。可先將 wheel 安裝到新的虛擬環境，以 `hymnstool --version` 和自備 PDF 驗證安裝。維護者準備好發布時，使用 `python -m twine upload dist/*` 上傳已檢查的發行檔。[PyPA 發布指南](https://packaging.python.org/en/latest/tutorials/packaging-projects/)
+建置會在 `dist/` 產生 wheel 和原始碼封裝。兩者共用 README、MIT 授權及版本資訊。可先將 wheel 安裝到新的虛擬環境，以 `hymnstool --version` 和自備 PDF 驗證安裝。發布時，將上述 `twine check --strict` 改為 `twine upload`，上傳該版的兩個發行檔。[PyPA 發布指南](https://packaging.python.org/en/latest/tutorials/packaging-projects/)

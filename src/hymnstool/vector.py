@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pymupdf as fitz
 
+from .i18n import tr
 from .music import ACCIDENTALS, LETTER_SEMITONES, isKeyLabelLine
 
 INSERT_FONT_NAME = "chordFont"
@@ -146,7 +147,9 @@ def transposePage(doc, source, pageNo, transpose, targetFont, targetSize, insert
     if errors:
         page = restorePage(doc, source, pageNo)
         coverChars(page, removals)
-        notes.append(f"第 {pageNo + 1} 頁的和弦與其他字元重疊，改以白底覆蓋原和弦")
+        notes.append(tr(
+            "Chords on page {} overlap other characters. The original chords were covered with white.",
+            pageNo + 1))
     page.insert_font(fontname=INSERT_FONT_NAME, fontbuffer=insertFont.buffer)
     for x, y, text, size, rgb, scale in inserts:
         morph = (fitz.Point(x, y), fitz.Matrix(scale, 1)) if scale < 1 else None
@@ -161,4 +164,4 @@ def loadInsertFont(name):
             return fitz.Font(fontfile=str(path))
         return fitz.Font(name)
     except Exception as e:
-        raise ValueError(f"無法載入寫入用字型 {name}：{e}") from e
+        raise ValueError(tr("Could not load output font {0}: {1}", name, e)) from e

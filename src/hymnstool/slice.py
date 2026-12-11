@@ -6,6 +6,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
+from .i18n import tr
 from .pdfimage import rasterize
 
 OVERVIEW_SIDE = 1400      # 整頁縮圖的長邊，px
@@ -20,7 +21,7 @@ def loadPage(source, page, dpi):
     """讀入 PDF 的一頁或一張圖片，回傳 RGB 影像。"""
     source = Path(source).expanduser()
     if not source.is_file():
-        raise ValueError(f"找不到檔案：{source}")
+        raise ValueError(tr("File not found: {}", source))
     if source.suffix.lower() != ".pdf":
         with Image.open(source) as image:
             return image.convert("RGB")
@@ -96,7 +97,7 @@ def pieces(image, box, cols):
     """把 box（上、下緣）這一條橫切成 cols 段，各自放大到固定寬度。"""
     top, bottom = box
     if cols > image.width:
-        raise ValueError("橫切段數超過圖片寬度")
+        raise ValueError(tr("The number of horizontal segments exceeds the image width."))
     step = image.width / cols
     for m in range(cols):
         left = max(round(step * m - step * OVERLAP), 0) if cols > 1 else 0
@@ -107,7 +108,9 @@ def pieces(image, box, cols):
 
 def save_image(image, target, source):
     if target.resolve() == Path(source).expanduser().resolve():
-        raise ValueError(f"輸出會覆蓋原圖：{target}，請指定其他輸出目錄")
+        raise ValueError(tr(
+            "The output would overwrite the source image at {}. Choose another output folder.",
+            target))
     image.save(target)
 
 
@@ -124,19 +127,22 @@ def run(args):
 
     rows = findRows(image, args.rows) if args.rows else None
     if args.rows and not rows:
-        print(f"找不出剛好 {args.rows} 列樂譜（列數不對、照片歪斜或列距不規則），改切橫帶", file=sys.stderr)
+        print(tr(
+            "Could not identify {} rows. Check the row count, image alignment, and row spacing. Using "
+            "horizontal bands.",
+            args.rows), file=sys.stderr)
     if rows:
         boxes, name = rows, "row"
     else:
         bands = args.bands or max(1, math.ceil(image.height / (image.width / BAND_ASPECT)))
         if bands > image.height:
-            raise ValueError("橫帶數超過圖片高度")
+            raise ValueError(tr("The number of bands exceeds the image height."))
         step = image.height / bands
         boxes = [(max(round(step * n - step * OVERLAP), 0), min(round(step * (n + 1) + step * OVERLAP), image.height))
                  for n in range(bands)]
         name = "band"
     if args.only and args.only > len(boxes):
-        raise ValueError(f"圖中只有 {len(boxes)} 列或橫帶")
+        raise ValueError(tr("Rows or bands available in this image: {}.", len(boxes)))
     for n, box in enumerate(boxes, 1):
         if args.only and n != args.only:
             continue

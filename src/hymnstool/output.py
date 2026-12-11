@@ -5,6 +5,9 @@ from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
 
+from .catalog import WHOLE_FILE
+from .i18n import tr
+
 
 def writeSelection(source, pieces, destination):
     with Path(source).open("rb") as stream:
@@ -49,27 +52,29 @@ def publish(files, folder):
 
 def baseName(path, pieces):
     if len(pieces) > 1:
-        return f"{path.stem}-選曲{len(pieces)}筆"
+        return tr("{}-selection-{}", path.stem, len(pieces))
     label = pieces[0].label
     if not label:
         label = f"p{pieces[0].first}"
+    elif label == WHOLE_FILE:
+        label = tr("entire-file")
     elif label[0].isdigit():
-        label = f"第{label}首"
+        label = tr("hymn-{}", label)
     return f"{path.stem}-{label}"
 
 
 def exportSelection(source, pieces, folder, stem, options=None):
     if not pieces:
-        raise ValueError("尚未選取頁面")
+        raise ValueError(tr("No pages selected."))
     if not stem.strip() or Path(stem).name != stem or stem in (".", ".."):
-        raise ValueError("請輸入檔名，資料夾請另外指定")
+        raise ValueError(tr("Enter a filename and specify the folder separately."))
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         result = work / "result"
         result.mkdir()
         if options:
             from .transpose import convert
-            if len(pieces) == 1 and pieces[0].label == "全檔":
+            if len(pieces) == 1 and pieces[0].label == WHOLE_FILE:
                 selection = source
             else:
                 selection = work / "source.pdf"

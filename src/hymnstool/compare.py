@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 
+from .i18n import tr
 from .slice import OVERLAP, PIECE_WIDTH, Image, ImageChops, findRows, loadPage, save_image, trim
 from .sheet import parseSong
 
@@ -24,7 +25,7 @@ def segments(image, box, cols):
     left, right = inkSpan(strip)
     strip = strip.crop((left, 0, right, strip.height))
     if cols > strip.width:
-        raise ValueError("橫切段數超過圖片寬度")
+        raise ValueError(tr("The number of horizontal segments exceeds the image width."))
     step = strip.width / cols
     for m in range(cols):
         a = max(round(step * m - step * OVERLAP), 0) if cols > 1 else 0
@@ -37,9 +38,11 @@ def run(args):
     sheet = Path(args.sheet).expanduser()
     pdf = Path(args.pdf).expanduser() if args.pdf else sheet.with_suffix(".pdf")
     if not sheet.is_file() or not pdf.is_file():
-        raise ValueError(f"找不到來源檔或成品 PDF：{sheet}、{pdf}（先用 hymnstool render 輸出）")
+        raise ValueError(tr(
+            "Could not find the source file or typeset PDF: {0}, {1}. Run hymnstool render first.",
+            sheet, pdf))
     if pdf.stat().st_mtime < sheet.stat().st_mtime:
-        print(f"提醒：{pdf.name} 比 {sheet.name} 舊，比對的可能不是最新內容；請先重新輸出", file=sys.stderr)
+        print(tr("{0} is older than {1}. Render the score again before comparing.", pdf.name, sheet.name), file=sys.stderr)
     meta, rows, _ = parseSong(sheet.read_text(encoding="utf-8"))
     count, size = len(rows), float(meta.get("size", 16.6))
     cols = max(1, args.cols)
@@ -55,7 +58,10 @@ def run(args):
     source = trim(loadPage(args.source, args.page, dpi))
     srcRows = findRows(source, count)
     if not srcRows:
-        print(f"原譜找不出剛好 {count} 列（來源檔的列數）；只輸出成品各列，原譜請用 hymnstool slice 的放大圖對照",
+        print(tr(
+            "Could not identify {} rows in the original score. Only the typeset rows will be exported. "
+            "Use hymnstool slice to inspect the original.",
+            count),
               file=sys.stderr)
     for n in range(count):
         tops = list(segments(source, srcRows[n], cols)) if srcRows else [None] * cols

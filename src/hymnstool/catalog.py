@@ -4,6 +4,7 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
+from .i18n import tr
 from .index import bookIndex, nfc
 
 bookNames = {
@@ -13,6 +14,7 @@ bookNames = {
     "新詩-藍.pdf": "新詩－藍",
     "新詩.pdf": "新詩",
 }
+WHOLE_FILE = "全檔"
 numberToken = re.compile(r"(?:附?[0-9]+e?|p[0-9]+(?:-p?[0-9]+)?|[0-9]+-[0-9]+)", re.I)
 
 
@@ -23,10 +25,10 @@ def nameOf(path):
 def discover(root):
     if root.is_file():
         if root.suffix.casefold() != ".pdf":
-            raise ValueError("請指定 PDF 或樂譜資料夾")
+            raise ValueError(tr("Specify a PDF or a score folder."))
         return [root], []
     if not root.is_dir():
-        raise ValueError(f"找不到樂譜資料夾：{root}")
+        raise ValueError(tr("Score folder not found: {}", root))
 
     def pdfs(folder):
         return sorted((p for p in folder.iterdir() if p.is_file() and p.suffix.casefold() == ".pdf"),
@@ -48,8 +50,11 @@ class Piece:
     bookmark: int | None = None
 
     def describe(self):
-        pages = str(self.first) if self.first == self.last else f"{self.first}–{self.last}"
-        return f"{self.label} {self.title}｜第 {pages} 頁".strip()
+        label = tr("Entire PDF") if self.label == WHOLE_FILE else self.label
+        heading = f"{label} {self.title}".strip()
+        if self.first == self.last:
+            return tr("{} | Page {}", heading, self.first)
+        return tr("{} | Pages {}–{}", heading, self.first, self.last)
 
 
 def flattenOutline(entries):
@@ -91,27 +96,27 @@ class Catalog:
 
     def checked(self, piece):
         if not 1 <= piece.first <= piece.last <= self.pages:
-            raise ValueError(f"頁碼超出範圍，本檔共 {self.pages} 頁")
+            raise ValueError(tr("Page range out of bounds. Pages in this PDF: {}.", self.pages))
         return piece
 
     def hymn(self, label):
         match = re.fullmatch(r"(附?)([0-9]+)(e?)", label)
         if not match:
-            raise ValueError(f"無法辨識首數：{label}")
+            raise ValueError(tr("Invalid hymn number: {}", label))
         label = f"{match[1]}{int(match[2])}{match[3]}"
         if label in self.byLabel:
             return self.checked(self.byLabel[label])
         if label not in self.table:
-            raise ValueError(f"{nameOf(self.path)}找不到第 {label} 首")
+            raise ValueError(tr("Hymn {1} was not found in {0}.", nameOf(self.path), label))
         return self.checked(Piece(label, "", *self.table[label]))
 
     def resolve(self, query):
         """Return ordered selections and, separately, candidates requiring a choice."""
         query = nfc(query.strip())
         if not query:
-            raise ValueError("請輸入首數、頁碼或歌名")
+            raise ValueError(tr("Enter a hymn number, page, or title."))
         if query == "*":
-            return [self.checked(Piece("全檔", self.path.stem, 1, self.pages))], []
+            return [self.checked(Piece(WHOLE_FILE, self.path.stem, 1, self.pages))], []
         tokens = [t.lower() for t in re.split(r"[\s,，、]+", query) if t]
         if tokens and all(numberToken.fullmatch(t) for t in tokens):
             pieces = []
@@ -123,14 +128,14 @@ class Catalog:
                 elif "-" in token:
                     first, last = map(int, token.split("-"))
                     if first > last or last - first + 1 > len(self.table) + len(self.byLabel):
-                        raise ValueError(f"無效的首數範圍：{token}")
+                        raise ValueError(tr("Invalid hymn number range: {}", token))
                     pieces.extend(self.hymn(str(i)) for i in range(first, last + 1))
                 else:
                     pieces.append(self.hymn(token))
             return pieces, []
         matches = [p for p in self.titles if query.casefold() in p.title.casefold()]
         if not matches:
-            raise ValueError(f"找不到「{query}」；可改用首數或 p頁碼")
+            raise ValueError(tr("No match for “{}”. Try a hymn number or a page such as p2.", query))
         if len(matches) == 1:
             return [self.checked(matches[0])], []
         return [], matches

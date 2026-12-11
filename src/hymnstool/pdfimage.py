@@ -1,6 +1,8 @@
 import shutil
 import subprocess
 
+from .i18n import tr
+
 
 def rasterize(pdf, page, dpi, target):
     """把 PDF 的一頁轉成 PNG。"""
@@ -16,9 +18,11 @@ def rasterize(pdf, page, dpi, target):
         try:
             import pymupdf as fitz
         except ImportError:
-            raise ValueError("把 PDF 轉成圖片需要 pdftoppm（Poppler）、mutool、Ghostscript 或 PyMuPDF 其中之一")
+            raise ValueError(tr(
+                "Converting a PDF to an image requires pdftoppm (Poppler), mutool, Ghostscript, or "
+                "PyMuPDF."))
         with fitz.open(pdf) as doc:
             if page > len(doc):
-                raise ValueError(f"頁碼超出範圍，本檔共 {len(doc)} 頁")
+                raise ValueError(tr("Page range out of bounds. Pages in this PDF: {}.", len(doc)))
             doc[page - 1].get_pixmap(dpi=dpi).save(target)
     return target

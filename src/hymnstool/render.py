@@ -9,6 +9,7 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
+from .i18n import tr
 from .output import replace_file
 from .pdfimage import rasterize
 from .sheet import parseCell, parseSong
@@ -160,9 +161,9 @@ def installedFonts():
 def givenFont(value, flag):
     path = Path(value).expanduser()
     if not path.is_file():
-        raise ValueError(f"{flag} 指定的字型檔不存在：{path}")
+        raise ValueError(tr("Font file specified by {0} does not exist: {1}", flag, path))
     if path.suffix.lower() not in (".ttf", ".otf"):
-        raise ValueError(f"{flag} 需要單一字型檔（.ttf 或 .otf）：{path}")
+        raise ValueError(tr("{0} requires a single font file (.ttf or .otf): {1}", flag, path))
     return path
 
 
@@ -174,10 +175,9 @@ def notationFont(given, files):
         return local
     if XVACLE_FILE.lower() in files:
         return files[XVACLE_FILE.lower()]
-    raise ValueError(
-        f"找不到 {XVACLE_FILE}。請從 {XVACLE_REPO} 取得字型，"
-        f"再以 hymnstool render 來源檔.txt --font /路徑/{XVACLE_FILE} 指定。"
-    )
+    raise ValueError(tr(
+        "Could not find {0}. Get the font from {1}, then run hymnstool render score.txt --font /path/to/{0}.",
+        XVACLE_FILE, XVACLE_REPO))
 
 
 def chordFont(given, families, files):
@@ -192,13 +192,17 @@ def chordFont(given, families, files):
     local = FONT_HOME / "Sarasa-Gothic" / SARASA_FILE
     if local.is_file():
         return "SarasaChord", local
-    note("未找到 Sarasa Term TC，和弦將使用系統等寬字型；可用 --chord-font 指定字型檔")
+    note(tr(
+        "Sarasa Term TC was not found. Chords will use the system monospace font. Use --chord-font to "
+        "specify a font file."))
     return "monospace", None
 
 
 def warnKai(families):
     if families and not any(family.lower() in families for family in KAI_FAMILIES):
-        note("提醒：系統找不到標楷體（DFKai-SB），歌名與歌詞會以替代字型顯示，版面將與既有的譜不同")
+        note(tr(
+            "DFKai-SB was not found. A fallback font will be used for titles and lyrics, which may "
+            "change the layout."))
 
 
 # ---------- 輸出 ----------
@@ -218,7 +222,9 @@ def render_files(html_path, pdf, preview):
         if preview:
             rasterize(pdf, 1, 192, preview)
     else:
-        raise ValueError("排版需要 Chrome、Chromium 或 WeasyPrint，可用 CHROME_PATH 指定瀏覽器執行檔")
+        raise ValueError(tr(
+            "Typesetting requires Chrome, Chromium, or WeasyPrint. Use CHROME_PATH to specify the "
+            "browser executable."))
 
 
 def embeddedFonts(pdfPath):
@@ -235,7 +241,7 @@ def run(args):
     output = (args.output.expanduser() if args.output else source.with_suffix(".pdf")).resolve()
     preview = args.preview.expanduser().resolve() if args.preview else None
     if output == source or (preview is not None and preview in (output, source)):
-        raise ValueError("來源、PDF 與預覽圖須使用不同的路徑")
+        raise ValueError(tr("Use different paths for the source, PDF, and preview image."))
     families, files = installedFonts()
     fontPath = notationFont(args.font, files)
     chordFamily, chordPath = chordFont(args.chord_font, families, files)
@@ -251,15 +257,17 @@ def run(args):
         with pdf.open("rb") as stream:
             pages = len(PdfReader(stream).pages)
         if png and not png.is_file():
-            raise RuntimeError("沒有產生預覽 PNG")
+            raise RuntimeError(tr("No preview PNG was generated."))
         replace_file(pdf, output)
         if preview:
             replace_file(png, preview)
 
-    print(f"已輸出 {output}（{pages} 頁）")
+    print(tr("Saved {0} (pages: {1})", output, pages))
     if fonts := embeddedFonts(output):
-        print("內嵌字型：" + "、".join(fonts))
+        print(tr("Embedded fonts: ") + tr(", ").join(fonts))
     if pages > 1:
-        note("提醒：內容超過一頁；請縮小 size 或調整分行，預覽圖只涵蓋第一頁")
+        note(tr(
+            "The score spans more than one page. Reduce size or adjust the line breaks. The preview "
+            "shows only the first page."))
     if preview:
-        print(f"預覽圖 {preview}")
+        print(tr("Preview: {}", preview))

@@ -1,5 +1,7 @@
 import math
 
+from .i18n import tr
+
 
 def parseSong(text):
     head, _, rest = text.replace("\r\n", "\n").partition("\n---\n")
@@ -11,10 +13,10 @@ def parseSong(text):
             meta[name.strip()] = value.strip()
     systems = [line.split() for line in body.splitlines() if line.strip()]
     if not meta.get("title") or not systems:
-        raise ValueError("來源檔需有 title 欄位，且 --- 之後至少一列樂譜")
+        raise ValueError(tr("The source must contain a title field and at least one row of music after ---."))
     size = float(meta.get("size", 16.6))
     if not math.isfinite(size) or size <= 0:
-        raise ValueError("size 必須是大於零的有限數值")
+        raise ValueError(tr("size must be a finite number greater than zero."))
     return meta, systems, verses.strip("\n")
 
 

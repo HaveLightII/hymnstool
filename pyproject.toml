@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hymnstool"
 dynamic = ["version"]
-description = "Traditional Chinese CLI for selecting PDF score pages, editing chords, and typesetting numbered notation"
+description = "Traditional Chinese and English CLI for selecting PDF score pages, editing chords, and typesetting numbered notation"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -14,6 +14,7 @@ keywords = ["jianpu", "numbered-notation", "pdf", "hymns", "transpose"]
 classifiers = [
     "Environment :: Console",
     "Natural Language :: Chinese (Traditional)",
+    "Natural Language :: English",
     "Programming Language :: Python :: 3",
     "Topic :: Multimedia :: Sound/Audio :: Editors",
 ]
