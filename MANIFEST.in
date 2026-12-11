@@ -1,0 +1,4 @@
+global-exclude *
+include LICENSE README.md pyproject.toml MANIFEST.in
+recursive-include src/hymnstool *.py
+recursive-include tests *.py

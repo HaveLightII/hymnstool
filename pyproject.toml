@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hymnstool"
+dynamic = ["version"]
+description = "Traditional Chinese CLI for selecting PDF score pages, editing chords, and typesetting numbered notation"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["jianpu", "numbered-notation", "pdf", "hymns", "transpose"]
+classifiers = [
+    "Environment :: Console",
+    "Natural Language :: Chinese (Traditional)",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Sound/Audio :: Editors",
+]
+dependencies = [
+    "pypdf>=5,<7",
+    "windows-curses; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+transpose = ["PyMuPDF>=1.24.2,<2", "Pillow>=10,<14"]
+images = ["Pillow>=10,<14"]
+
+[project.scripts]
+hymnstool = "hymnstool.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "hymnstool.__version__"}
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+packages = ["hymnstool"]
+include-package-data = false
